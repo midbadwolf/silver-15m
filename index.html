@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Silver 15m">
+<meta name="theme-color" content="#0b0d10">
+<title>Silver 15m</title>
+<link rel="apple-touch-icon" id="ati">
+<style>
+/* VOICE: terse multi-venue trading terminal that never hides its doubts. IDEA: a pocket ticker tape fed by every free silver market at once.
+   PICTURE: live price + multi-venue tick chart + 15m candles. COLOUR: graphite, silver, green/red for direction, amber for warnings, one hue per venue.
+   TYPE: system UI, tabular figures. LAYOUT: one column: price, venues, tape, social. */
+:root{--bg:#0b0d10;--card:#14181d;--line:#232a32;--ink:#e9edf1;--dim:#8a96a3;--ag:#c9d1d9;--up:#2fd17a;--dn:#ff5a5f;--warn:#ffb020;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 16px) env(safe-area-inset-left);overflow-x:clip}
+.wrap{max-width:780px;margin:0 auto;padding:12px 14px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:20px;margin:0;flex:1}
+button,.btn,select{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px/1 inherit;
+ min-height:44px;padding:0 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.pri{background:var(--ag);color:#0b0d10;border-color:var(--ag)}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ag);outline-offset:2px}
+.card{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.px{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big{font-size:clamp(36px,11vw,52px);font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;transition:color .6s,text-shadow .6s}
+.big.fu{color:var(--up);text-shadow:0 0 18px rgba(47,209,122,.45);transition:none}.big.fd{color:var(--dn);text-shadow:0 0 18px rgba(255,90,95,.45);transition:none}
+.chg{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--dim);font-size:13px}.warn{color:var(--warn)}.mut.up{color:var(--up)}.mut.dn{color:var(--dn)}
+.alert{margin-top:10px;padding:8px 10px;border-radius:10px;background:#2a1f08;color:var(--warn);font-size:14px;display:none}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px;font-variant-numeric:tabular-nums}
+.grid div{background:#0f1317;border-radius:10px;padding:6px 8px}.grid b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ohlc{grid-template-columns:repeat(5,minmax(0,1fr))}
+.fig{position:relative;height:220px;margin-top:8px}.tick{position:relative;height:110px;margin-top:8px}
+.fig canvas,.tick canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--dim);margin-top:4px}.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dim);margin-right:6px;vertical-align:middle}
+.dot.on{background:var(--up);animation:pulse 1.6s infinite}.dot.poll{background:var(--warn)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,209,122,.6)}70%{box-shadow:0 0 0 8px rgba(47,209,122,0)}100%{box-shadow:0 0 0 0 rgba(47,209,122,0)}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+table{table-layout:fixed}th:first-child{width:38%}th,td{padding:7px 4px;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:top}
+th{color:var(--dim);font-weight:500;font-size:12px;border-top:0}th:first-child,td:first-child{text-align:left;white-space:normal}
+tr.pk td{background:#182027}
+.sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.tag{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;display:inline-block}
+.LIVE{background:#0e3322;color:var(--up)}.FRESH{background:#16262e;color:#8fd3ff}.STALE,.DELAYED{background:#33270a;color:var(--warn)}.DOWN{background:#3a1416;color:var(--dn)}.OFF,.NA{background:#1b2027;color:var(--dim)}
+h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tape{max-height:300px;overflow-y:auto;font-variant-numeric:tabular-nums;font-size:14px}
+.tape div{display:grid;grid-template-columns:7.2em 6.5em minmax(0,1fr) 4em;gap:6px;padding:4px 2px;border-top:1px solid var(--line)}
+.tape div span:nth-child(3),.tape div span:nth-child(4){text-align:right}
+.tape .n{animation:in .8s ease-out}@keyframes in{from{background:#22303a}to{background:transparent}}
+ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}li a{color:var(--ink);text-decoration:none}
+.new{font-size:11px;font-weight:700;color:#0b0d10;background:var(--ag);border-radius:5px;padding:1px 5px;margin-right:6px}
+.meter{height:8px;border-radius:99px;background:#0f1317;overflow:hidden;display:flex;margin:6px 0}.meter i{display:block;height:100%}
+details{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}summary{cursor:pointer;font-weight:600}
+label{display:block;margin-top:10px;font-size:13px;color:var(--dim)}
+input,select.in{width:100%;font:16px inherit;background:#0f1317;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;left:0}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:460px){.ohlc{grid-template-columns:repeat(3,minmax(0,1fr))}.grid:not(.ohlc){grid-template-columns:repeat(2,minmax(0,1fr))}.hide-s{display:none}table{font-size:13px}.tag{font-size:10px;padding:2px 4px}.two{grid-template-columns:minmax(0,1fr)}
+ .tape div{grid-template-columns:6.6em 5.2em minmax(0,1fr) 3em;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.dot.on,.tape .n{animation:none}.big{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <h1>Silver · 15-minute</h1>
+  <button id="pipBtn" class="pri" type="button">Float (PiP)</button>
+  <button id="refBtn" type="button">Refresh</button>
+ </header>
+
+ <div class="card">
+  <div class="mut"><span class="dot" id="dot"></span><span id="liveTxt">connecting</span></div>
+  <div class="mut" id="primName" style="margin-top:2px">Primary: —</div>
+  <div class="px"><span class="big" id="price">—</span><span class="chg" id="chg15"></span></div>
+  <div class="mut" id="sub">Connecting to every venue…</div>
+  <div class="alert" id="alert"></div>
+  <div class="grid" id="cons"></div>
+  <div class="tick"><canvas id="tickC"></canvas></div>
+  <div class="legend" id="legend"></div>
+  <div class="grid ohlc" id="ohlc"></div>
+  <div class="mut" style="margin-top:6px">Bar closes in <b id="cd" style="color:var(--ink)">--:--</b> <span id="clk"></span></div>
+  <div class="fig"><canvas id="chart"></canvas></div>
+ </div>
+
+ <div class="card">
+  <h2><span>Every venue, live</span><span class="mut" id="liveCount"></span></h2>
+  <table><thead><tr><th>Venue</th><th>Price</th><th>vs cons.</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="mut" style="margin:8px 0 0">Prices are never blended into the headline. “Consensus” is the median of live, comparable venues and is shown separately. Perps settle in USDT/USDC and futures carry basis, so small gaps are normal; gaps beyond your limit are flagged. SLV is a fund share, not an ounce, so it is not compared.</p>
+ </div>
+
+ <div class="card">
+  <h2><span>Live trades · all venues</span><span class="mut" id="tapeStat"></span></h2>
+  <div class="tape" id="tape"><div class="mut" style="display:block">Waiting for live streams…</div></div>
+ </div>
+
+ <div class="card">
+  <h2><span>Reddit</span><span class="mut" id="moodTxt"></span></h2>
+  <div class="meter"><i id="mUp" style="background:var(--up);width:50%"></i><i id="mDn" style="background:var(--dn);width:50%"></i></div>
+  <ul id="reddit"><li class="mut">Loading…</li></ul>
+ </div>
+
+ <div class="card">
+  <h2><span>Discord</span><span class="mut" id="dcCount"></span></h2>
+  <div id="discord" class="mut">Add a server ID in Settings (the server needs “Enable Server Widget” on).</div>
+ </div>
+
+ <div class="card">
+  <h2><span>Robinhood</span></h2>
+  <p class="mut" style="margin:0 0 8px">Robinhood has no public market-data API, so its quotes can’t appear here. COMEX silver (the same futures market Robinhood routes to) is in the venue table via Yahoo.</p>
+  <div class="links"><a class="btn" href="https://robinhood.com/us/en/futures/" target="_blank" rel="noopener">Open Robinhood</a>
+   <a class="btn" href="https://www.coinbase.com/" target="_blank" rel="noopener">Open Coinbase</a></div>
+ </div>
+
+ <details>
+  <summary>Settings</summary>
+  <label>Headline venue<select class="in" id="primary"></select></label>
+  <div class="two">
+   <label>Coinbase product (blank = auto front-month)<input id="cbId" autocomplete="off" placeholder="auto"></label>
+   <label>Binance USDⓈ-M symbol<input id="bnSym" autocomplete="off"></label>
+   <label>Hyperliquid coin<input id="hlCoin" autocomplete="off"></label>
+   <label>Bybit linear symbol<input id="bySym" autocomplete="off"></label>
+   <label>OKX instrument<input id="okSym" autocomplete="off"></label>
+   <label>Bitget USDT-futures symbol<input id="bgSym" autocomplete="off"></label>
+   <label>Yahoo futures symbol<input id="yfSym" autocomplete="off"></label>
+   <label>Yahoo ETF symbol<input id="slvSym" autocomplete="off"></label>
+   <label>CoinGecko coin ID<input id="cgId" autocomplete="off"></label>
+   <label>Warn when a venue is off consensus by (%)<input id="divPct" inputmode="decimal"></label>
+  </div>
+  <label>Subreddits (joined with +)<input id="subs" autocomplete="off"></label>
+  <label>Discord server ID<input id="dcId" inputmode="numeric" autocomplete="off"></label>
+  <label>CORS proxy prefix (used only when a direct request fails)<input id="proxy" autocomplete="off" placeholder="https://your-worker.workers.dev/?url="></label>
+  <p class="mut">Leave a symbol blank to turn that venue off.</p>
+  <div style="margin-top:12px"><button id="save" class="pri" type="button">Save &amp; reconnect</button></div>
+  <p class="mut">Not financial advice. Exchanges may block some regions (Binance and Bybit refuse US connections); those show DOWN.</p>
+ </details>
+</div>
+<video id="pipVid" playsinline muted autoplay></video>
+<canvas id="pipCan" width="640" height="360" hidden></canvas>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const DEF = {primary:'auto', cbId:'', bnSym:'XAGUSDT', hlCoin:'xyz:SILVER', bySym:'XAGUSDT', okSym:'XAG-USDT-SWAP', bgSym:'XAGUSDT',
+  yfSym:'SI=F', slvSym:'SLV', cgId:'kinesis-silver', divPct:'1.5', subs:'Wallstreetsilver+Silverbugs+Silverstacking', dcId:'', proxy:''};
+let cfg = {...DEF};
+try { cfg = {...DEF, ...JSON.parse(localStorage.getItem('ag15cfg') || '{}')}; } catch {}
+if (cfg.divPct === '3') cfg.divPct = DEF.divPct;
+
+// ---------- venues
+const V = {};
+const venue = (k, name, sub, color, o = {}) => V[k] = {k, name, sub, color, live:5e3, stale:6e4, cmp:true, trade:false, price:null, ts:0, qts:0,
+  bid:null, ask:null, bq:null, aq:null, open15:null, bar:null, partial:true, ok:null, note:'', na:false, bars:[], alive:0, ws:null, retry:1000, lastP:null, ...o};
+venue('cb',  'Coinbase',      'US silver futures',   '#4f8cff', {trade:true});
+venue('bn',  'Binance',       'XAGUSDT perp',        '#f0b90b', {trade:true});
+venue('hl',  'Hyperliquid',   'xyz:SILVER perp',     '#5ef2c4', {trade:true});
+venue('by',  'Bybit',         'XAGUSDT perp',        '#ff8a3d', {trade:true});
+venue('ok',  'OKX',           'XAG-USDT-SWAP',       '#b78cff', {trade:true});
+venue('bg',  'Bitget',        'XAGUSDT perp',        '#22d3ee', {trade:true});
+venue('bni', 'Binance index', 'spot composite',      '#d6c58a', {live:5e3});
+venue('hlo', 'HL oracle',     'spot oracle',         '#7dd3c0', {live:1e4});
+venue('spot','Spot XAG',      'gold-api.com',        '#c9d1d9', {live:15e3, stale:12e4});
+venue('yf',  'COMEX',         'Yahoo · may be delayed', '#ff6fb1', {live:6e4, stale:9e5});
+venue('cg',  'Tokenized KAG', 'CoinGecko',           '#9aa5b1', {live:9e4, stale:3e5, cmp:false});
+venue('slv', 'SLV ETF',       'Yahoo · per share',   '#8b8f96', {live:6e4, stale:9e5, cmp:false});
+const SYM = {cb:'cbId', bn:'bnSym', hl:'hlCoin', by:'bySym', ok:'okSym', bg:'bgSym', yf:'yfSym', slv:'slvSym', cg:'cgId'};
+const sym = k => k === 'bni' ? cfg.bnSym : k === 'hlo' ? cfg.hlCoin : k === 'cb' ? (V.cb.pid || cfg.cbId || 'auto') : k === 'spot' ? 'XAG' : cfg[SYM[k]];
+const TRADE = Object.keys(V).filter(k => V[k].trade);
+
+// settings form
+$('primary').innerHTML = `<option value="auto">Auto: most active live venue</option>` + Object.values(V).map(v => `<option value="${v.k}">${v.name} · ${v.sub}</option>`).join('');
+for (const k in DEF) if ($(k)) $(k).value = cfg[k];
+
+let skew = 0;
+const now = () => Date.now() + skew, BAR = 9e5, barStart = t => Math.floor(t / BAR) * BAR;
+const fmt = n => n == null || !isFinite(n) ? '—' : '$' + Number(n).toFixed(3);
+const pct = n => n == null || !isFinite(n) ? '—' : (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2) + '%';
+const age = ms => !ms && ms !== 0 ? '—' : ms < 1e3 ? 'now' : ms < 6e4 ? Math.round(ms / 1e3) + 's' : ms < 36e5 ? Math.round(ms / 6e4) + 'm' : Math.round(ms / 36e5) + 'h';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : null; };
+const S = {pk:null, cons:null, warn:false};
+
+// Direct first; if it fails (CORS, region) retry through the optional proxy.
+async function get(url, opt = {}) {
+  const go = async u => { const r = await fetch(u, {cache:'no-store', ...opt}); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+  try { return await go(url); } catch (e) { if (cfg.proxy) return go(cfg.proxy + encodeURIComponent(url)); throw e; }
+}
+const post = (url, body) => get(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+
+function st(v) {
+  if (!sym(v.k)) return 'OFF';
+  if (v.na) return 'NA';
+  if (!v.price) return v.ok === false ? 'DOWN' : 'OFF';
+  const a = now() - Math.max(v.ts, v.qts);
+  if ((v.k === 'yf' || v.k === 'slv') && v.delayed) return a <= v.stale ? 'DELAYED' : 'STALE';
+  return a <= v.live ? 'LIVE' : a <= v.stale ? 'FRESH' : 'STALE';
+}
+const fresh = v => ['LIVE', 'FRESH', 'DELAYED'].includes(st(v));
+
+// ---------- core updates
+function setPx(k, p, ts) {
+  const v = V[k]; if (!num(p) || ts < v.ts) return;
+  v.price = +p; v.ts = ts; v.ok = true; v.note = '';
+  const b = barStart(ts);
+  if (v.bar !== b) {
+    const seeded = v.bars.find(x => x.t === b);
+    let saved = null; try { saved = JSON.parse(localStorage.getItem('ag15o_' + k) || 'null'); } catch {}
+    v.bar = b;
+    if (seeded) { v.open15 = seeded.o; v.partial = false; }
+    else if (saved && saved.bar === b) { v.open15 = saved.o; v.partial = !!saved.partial; }
+    else { v.open15 = +p; v.partial = true; }
+    try { localStorage.setItem('ag15o_' + k, JSON.stringify({bar:b, o:v.open15, partial:v.partial})); } catch {}
+  }
+  const bb = barStart(ts); let last = v.bars[v.bars.length - 1];
+  if (!last || last.t < bb) { last = {t:bb, o:v.open15 ?? +p, h:+p, l:+p, c:+p}; v.bars.push(last); if (v.bars.length > 200) v.bars.shift(); }
+  if (last.t === bb) { last.h = Math.max(last.h, +p); last.l = Math.min(last.l, +p); last.c = +p; }
+  dirty = true;
+}
+function seedBars(k, fresh) {
+  const v = V[k]; if (!fresh.length) return;
+  const last = v.bars[v.bars.length - 1], fl = fresh[fresh.length - 1];
+  if (last && last.t === fl.t) { fl.h = Math.max(fl.h, last.h); fl.l = Math.min(fl.l, last.l); if (v.ts > fl.t) fl.c = last.c; }
+  v.bars = fresh;
+  const cur = fresh.find(b => b.t === barStart(now()));
+  if (cur) { v.open15 = cur.o; v.bar = cur.t; v.partial = false; }
+  if (!v.price || now() - v.ts > 6e4) { const p = fl.c; v.price = p; v.ts = Math.min(now(), fl.t + BAR); v.ok = true; }
+  dirty = true;
+}
+const TAPE = []; const seen = new Set(); let dirty = true, lastFlash = null;
+function trade(k, id, p, size, ts, live) {
+  const v = V[k]; p = num(p); if (!p) return;
+  const key = k + ':' + id; if (id != null) { if (seen.has(key)) return; seen.add(key); if (seen.size > 8000) { const a = [...seen].slice(-3000); seen.clear(); a.forEach(x => seen.add(x)); } }
+  const dir = v.lastP == null ? 0 : p > v.lastP ? 1 : p < v.lastP ? -1 : 0; v.lastP = p;
+  TAPE.push({k, p, size:+size, ts, dir, fresh:live});
+  if (TAPE.length > 3000) TAPE.splice(0, TAPE.length - 2500);
+  setPx(k, p, ts);
+  if (live) { v.lat = now() - ts; if (S.pk === k) flash(p); }
+  dirty = true;
+}
+function book(k, bid, ask, bq, aq) { const v = V[k]; if (num(bid)) v.bid = +bid; if (num(ask)) v.ask = +ask; if (bq != null) v.bq = +bq; if (aq != null) v.aq = +aq; v.qts = now(); dirty = true; }
+function flash(p) {
+  const el = $('price'); el.textContent = fmt(p);
+  if (lastFlash != null && p !== lastFlash) { el.classList.remove('fu', 'fd'); void el.offsetWidth; el.classList.add(p > lastFlash ? 'fu' : 'fd'); setTimeout(() => el.classList.remove('fu', 'fd'), 350); }
+  lastFlash = p;
+}
+const rows = a => a.map(r => ({t:+r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4]})).filter(b => isFinite(b.o) && b.o > 0).sort((a, b) => a.t - b.t);
+
+// ---------- generic websocket with heartbeat + backoff
+function sock(k, url, subs, parse, ping) {
+  const v = V[k]; if (!sym(k) || v.ws || v.na) return;
+  let ws; try { ws = new WebSocket(url); } catch { return; }
+  v.ws = ws;
+  ws.onopen = () => { v.retry = 1000; for (const s of subs()) ws.send(typeof s === 'string' ? s : JSON.stringify(s));
+    if (ping) v.pingT = setInterval(() => { try { ws.send(typeof ping === 'string' ? ping : JSON.stringify(ping)); } catch {} }, 20000); };
+  ws.onmessage = m => { v.alive = Date.now(); if (m.data === 'pong') return; let d; try { d = JSON.parse(m.data); } catch { return; } try { parse(d); } catch {} };
+  ws.onclose = () => { clearInterval(v.pingT); v.ws = null; if (v.na || !sym(k)) return; v.retry = Math.min(v.retry * 2, 30000); setTimeout(() => STREAM[k]?.(), v.retry); };
+  ws.onerror = () => { if (!v.price) { v.ok = false; v.note = 'stream refused (region or network)'; } };
+}
+const streaming = k => V[k].ws && V[k].ws.readyState === 1 && Date.now() - V[k].alive < 15000;
+
+const STREAM = {
+  cb: () => V.cb.pid && (V.cb.wsPid = V.cb.pid) && sock('cb', 'wss://advanced-trade-ws.coinbase.com',
+    () => ['market_trades', 'ticker', 'heartbeats'].map(ch => ({type:'subscribe', product_ids:[V.cb.pid], channel:ch})),
+    d => {
+      if (d.channel === 'market_trades') for (const ev of d.events || []) for (const t of ev.trades || []) if (t.product_id === V.cb.pid) trade('cb', t.trade_id, t.price, t.size, Date.parse(t.time) || now(), ev.type === 'update');
+      if (d.channel === 'ticker') for (const ev of d.events || []) for (const t of ev.tickers || []) if (t.product_id === V.cb.pid) book('cb', t.best_bid, t.best_ask, t.best_bid_quantity, t.best_ask_quantity);
+    }),
+  bn: () => { const s = cfg.bnSym.toLowerCase(); sock('bn', `wss://fstream.binance.com/stream?streams=${s}@aggTrade/${s}@bookTicker/${s}@markPrice@1s`, () => [],
+    ({stream, data:d}) => {
+      if (!d) return;
+      if (stream.endsWith('aggTrade')) trade('bn', d.a, d.p, d.q, d.T, true);
+      else if (stream.endsWith('bookTicker')) book('bn', d.b, d.a, d.B, d.A);
+      else if (stream.includes('markPrice')) { setPx('bni', d.i, d.E); V.bni.ws = V.bn.ws; V.bni.alive = Date.now(); }
+    }); },
+  hl: () => sock('hl', 'wss://api.hyperliquid.xyz/ws',
+    () => ['trades', 'bbo', 'activeAssetCtx'].map(type => ({method:'subscribe', subscription:{type, coin:cfg.hlCoin}})),
+    d => {
+      if (d.channel === 'trades') for (const t of d.data || []) trade('hl', t.tid, t.px, t.sz, t.time, true);
+      else if (d.channel === 'bbo') { const [b, a] = d.data?.bbo || []; book('hl', b?.px, a?.px, b?.sz, a?.sz); }
+      else if (d.channel === 'activeAssetCtx') { setPx('hlo', d.data?.ctx?.oraclePx, now()); V.hlo.alive = Date.now(); }
+      else if (d.channel === 'error') { V.hl.note = String(d.data).slice(0, 80); }
+    }, {method:'ping'}),
+  by: () => sock('by', 'wss://stream.bybit.com/v5/public/linear',
+    () => [{op:'subscribe', args:[`publicTrade.${cfg.bySym}`, `orderbook.1.${cfg.bySym}`]}],
+    d => {
+      if (d.op === 'subscribe' && d.success === false) { V.by.na = true; V.by.note = 'not listed: ' + (d.ret_msg || ''); return; }
+      if (d.topic?.startsWith('publicTrade')) for (const t of d.data || []) trade('by', t.i, t.p, t.v, t.T, true);
+      else if (d.topic?.startsWith('orderbook')) book('by', d.data?.b?.[0]?.[0], d.data?.a?.[0]?.[0], d.data?.b?.[0]?.[1], d.data?.a?.[0]?.[1]);
+    }, {op:'ping'}),
+  ok: () => sock('ok', 'wss://ws.okx.com:8443/ws/v5/public',
+    () => [{op:'subscribe', args:[{channel:'trades', instId:cfg.okSym}, {channel:'tickers', instId:cfg.okSym}]}],
+    d => {
+      if (d.event === 'error') { V.ok.na = /exist|instId/i.test(d.msg || ''); V.ok.note = (V.ok.na ? 'not listed: ' : '') + (d.msg || ''); return; }
+      if (d.arg?.channel === 'trades') for (const t of d.data || []) trade('ok', t.tradeId, t.px, t.sz, +t.ts, true);
+      else if (d.arg?.channel === 'tickers') for (const t of d.data || []) book('ok', t.bidPx, t.askPx, t.bidSz, t.askSz);
+    }, 'ping'),
+  bg: () => sock('bg', 'wss://ws.bitget.com/v2/ws/public',
+    () => [{op:'subscribe', args:['trade', 'ticker'].map(channel => ({instType:'USDT-FUTURES', channel, instId:cfg.bgSym}))}],
+    d => {
+      if (d.event === 'error') { V.bg.na = /exist|instId|symbol/i.test(d.msg || ''); V.bg.note = (V.bg.na ? 'not listed: ' : '') + (d.msg || ''); return; }
+      if (d.arg?.channel === 'trade') for (const t of d.data || []) trade('bg', t.tradeId, t.price, t.size, +t.ts, d.action === 'update');
+      else if (d.arg?.channel === 'ticker') for (const t of d.data || []) book('bg', t.bidPr, t.askPr, t.bidSz, t.askSz);
+    }, 'ping'),
+};
+
+// ---------- REST: 15m candles (official bar opens) per venue
+async function cbFind() {
+  if (cfg.cbId) return cfg.cbId;
+  const r = await get('https://api.coinbase.com/api/v3/brokerage/market/products?product_type=FUTURE&limit=500');
+  const t = new Date(now() + 2 * 864e5).toISOString();
+  const list = (r.products || []).filter(p => /silver|\bSLR\b|XAG/i.test([p.display_name, p.product_id, p.future_product_details?.contract_root_unit, p.future_product_details?.group_description].join(' ')))
+    .filter(p => !p.trading_disabled && !p.is_disabled)
+    .sort((a, b) => (a.future_product_details?.contract_expiry || '').localeCompare(b.future_product_details?.contract_expiry || ''));
+  const pick = list.find(p => (p.future_product_details?.contract_expiry || 'z') > t) || list[0];
+  if (!pick) throw new Error('no silver contract');
+  V.cb.sub = pick.display_name || pick.product_id;
+  return pick.product_id;
+}
+const CANDLES = {
+  cb: async () => { const end = Math.floor(now() / 1e3); const r = await get(`https://api.coinbase.com/api/v3/brokerage/market/products/${encodeURIComponent(V.cb.pid)}/candles?start=${end - 96 * 900}&end=${end}&granularity=FIFTEEN_MINUTE`);
+    return (r.candles || []).map(c => ({t:c.start * 1e3, o:+c.open, h:+c.high, l:+c.low, c:+c.close})).sort((a, b) => a.t - b.t); },
+  bn: async () => rows(await get(`https://fapi.binance.com/fapi/v1/klines?symbol=${cfg.bnSym}&interval=15m&limit=96`)),
+  hl: async () => (await post('https://api.hyperliquid.xyz/info', {type:'candleSnapshot', req:{coin:cfg.hlCoin, interval:'15m', startTime:now() - 96 * 9e5, endTime:now()}}) || [])
+    .map(c => ({t:+c.t, o:+c.o, h:+c.h, l:+c.l, c:+c.c})),
+  by: async () => { const r = await get(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${cfg.bySym}&interval=15&limit=96`);
+    if (r.retCode) { if (/symbol/i.test(r.retMsg)) V.by.na = true; throw new Error(r.retMsg); } return rows(r.result?.list || []); },
+  ok: async () => { const r = await get(`https://www.okx.com/api/v5/market/candles?instId=${cfg.okSym}&bar=15m&limit=96`);
+    if (r.code !== '0') { if (/exist/i.test(r.msg)) V.ok.na = true; throw new Error(r.msg); } return rows(r.data || []); },
+  bg: async () => { const r = await get(`https://api.bitget.com/api/v2/mix/market/candles?symbol=${cfg.bgSym}&productType=usdt-futures&granularity=15m&limit=96`);
+    if (r.code !== '00000') { if (/exist|symbol/i.test(r.msg)) V.bg.na = true; throw new Error(r.msg); } return rows(r.data || []); },
+};
+async function loadCandles(k) {
+  const v = V[k]; if (!sym(k) || v.na) return;
+  try {
+    if (k === 'cb' && !v.pid) { v.pid = await cbFind(); if (v.ws && v.wsPid !== v.pid) { try { v.ws.close(); } catch {} } }   // contract rolled: resubscribe
+    seedBars(k, await CANDLES[k]());
+    STREAM[k]?.();
+  } catch (e) { if (!v.price) v.ok = false; v.note = v.note || e.message; if (k === 'cb' && !v.pid) return; STREAM[k]?.(); }
+}
+// REST trades + quotes when a stream is down (still real prints, every 2s)
+const POLL = {
+  cb: async () => { const r = await get(`https://api.coinbase.com/api/v3/brokerage/market/products/${encodeURIComponent(V.cb.pid)}/ticker?limit=50`);
+    book('cb', r.best_bid, r.best_ask); for (const t of (r.trades || []).slice().reverse()) trade('cb', t.trade_id, t.price, t.size, Date.parse(t.time), true); },
+  bn: async () => { const [t, b] = await Promise.all([get(`https://fapi.binance.com/fapi/v1/aggTrades?symbol=${cfg.bnSym}&limit=50`), get(`https://fapi.binance.com/fapi/v1/ticker/bookTicker?symbol=${cfg.bnSym}`)]);
+    book('bn', b.bidPrice, b.askPrice, b.bidQty, b.askQty); for (const x of t) trade('bn', x.a, x.p, x.q, x.T, true);
+    const m = await get(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${cfg.bnSym}`); setPx('bni', m.indexPrice, m.time); },
+  hl: async () => { const r = await post('https://api.hyperliquid.xyz/info', {type:'l2Book', coin:cfg.hlCoin}); const [b, a] = r.levels || [];
+    book('hl', b?.[0]?.px, a?.[0]?.px, b?.[0]?.sz, a?.[0]?.sz); },
+  by: async () => { const r = await get(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${cfg.bySym}&limit=50`);
+    for (const t of (r.result?.list || []).slice().reverse()) trade('by', t.execId, t.price, t.size, +t.time, true); },
+  ok: async () => { const r = await get(`https://www.okx.com/api/v5/market/trades?instId=${cfg.okSym}&limit=50`);
+    for (const t of (r.data || []).slice().reverse()) trade('ok', t.tradeId, t.px, t.sz, +t.ts, true); },
+  bg: async () => { const r = await get(`https://api.bitget.com/api/v2/mix/market/fills?symbol=${cfg.bgSym}&productType=usdt-futures&limit=50`);
+    for (const t of (r.data || []).slice().reverse()) trade('bg', t.tradeId, t.price, t.size, +t.ts, true); },
+};
+async function pollDown() {
+  await Promise.allSettled(TRADE.filter(k => sym(k) && !V[k].na && !streaming(k) && (k !== 'cb' || V.cb.pid)).map(k => POLL[k]().catch(e => { if (!V[k].price) { V[k].ok = false; V[k].note = e.message; } })));
+}
+
+// ---------- reference prices (polled)
+async function loadSpot() { try { const r = await get('https://api.gold-api.com/price/XAG'); setPx('spot', r.price, Date.parse(r.updatedAt) || now()); } catch (e) { V.spot.ok = false; V.spot.note = e.message; } }
+async function loadCG() {
+  if (!cfg.cgId) return;
+  try { const r = await get(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cfg.cgId)}&vs_currencies=usd&include_last_updated_at=true`);
+    const d = r[cfg.cgId]; if (!d) throw new Error('unknown coin id'); setPx('cg', d.usd, d.last_updated_at * 1e3); }
+  catch (e) { V.cg.ok = false; V.cg.note = e.message; }
+}
+async function loadYahoo(k) {
+  const s = sym(k); if (!s) return;
+  try {
+    const r = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?interval=15m&range=2d&includePrePost=true`);
+    const res = r.chart?.result?.[0]; if (!res) throw new Error(r.chart?.error?.description || 'no data');
+    const q = res.indicators?.quote?.[0] || {}, ts = res.timestamp || [];
+    seedBars(k, ts.map((t, i) => ({t:t * 1e3, o:q.open[i], h:q.high[i], l:q.low[i], c:q.close[i]})).filter(b => b.o > 0 && b.c > 0));
+    const m = res.meta; V[k].delayed = true;
+    V[k].ts = 0; setPx(k, m.regularMarketPrice, (m.regularMarketTime || 0) * 1e3);
+  } catch (e) { V[k].ok = false; V[k].note = cfg.proxy ? e.message : 'needs the CORS proxy (Settings)'; }
+}
+
+// ---------- Reddit + Discord
+const BULL = /\b(moon|squeeze|bull(ish)?|rip(ping)?|breakout|buy(ing)?|stack(ing)?|rally|pump|undervalued|ath|higher)\b/i;
+const BEAR = /\b(dump|crash|bear(ish)?|sell(ing|off)?|drop|tank|rug|manipulat\w*|slam(med)?|overvalued|lower|plunge)\b/i;
+let reddit = [], mood = {u:0, d:0, n:0}, dc = null;
+async function loadReddit() {
+  try {
+    const r = await get(`https://www.reddit.com/r/${cfg.subs}/new.json?limit=30&raw_json=1`);
+    reddit = (r.data?.children || []).map(c => c.data).filter(p => !p.stickied);
+    const rec = reddit.filter(p => now() / 1e3 - p.created_utc < 6 * 3600);
+    mood = {u:rec.filter(p => BULL.test(p.title) && !BEAR.test(p.title)).length, d:rec.filter(p => BEAR.test(p.title) && !BULL.test(p.title)).length, n:rec.length};
+    renderReddit(true);
+  } catch (e) { renderReddit(false, e.message); }
+}
+async function loadDiscord() {
+  if (!cfg.dcId) return;
+  try { dc = await get(`https://discord.com/api/guilds/${encodeURIComponent(cfg.dcId)}/widget.json`); dc._ts = now(); } catch (e) { dc = {err:e.message}; }
+  renderDiscord();
+}
+function renderReddit(ok, err) {
+  const {u, d, n} = mood, tot = u + d;
+  $('mUp').style.width = (tot ? u / tot * 100 : 50) + '%'; $('mDn').style.width = (tot ? d / tot * 100 : 50) + '%';
+  $('moodTxt').textContent = ok ? `last 6h: ${u} bullish · ${d} bearish · ${n - u - d} neutral` : '';
+  if (!ok) { $('reddit').innerHTML = `<li class="mut">Reddit unreachable (${esc(err)}). Set a CORS proxy in Settings.</li>`; return; }
+  $('reddit').innerHTML = reddit.slice(0, 10).map(p => `<li>${now() / 1e3 - p.created_utc < 900 ? '<span class="new">NEW</span>' : ''}<a href="https://www.reddit.com${esc(p.permalink)}" target="_blank" rel="noopener">${esc(p.title)}</a>
+    <div class="mut">r/${esc(p.subreddit)} · ${age(now() - p.created_utc * 1e3)} ago · ${+p.score} pts · ${+p.num_comments} comments</div></li>`).join('') || '<li class="mut">No posts.</li>';
+}
+function renderDiscord() {
+  if (!dc) return;
+  if (dc.err) { $('dcCount').textContent = ''; $('discord').textContent = `Widget unreadable (${dc.err}). Turn on Server Settings → Widget → Enable Server Widget.`; return; }
+  $('dcCount').textContent = `${+dc.presence_count} online`;
+  $('discord').innerHTML = `<b style="color:var(--ink)">${esc(dc.name)}</b>${dc.instant_invite ? ` · <a href="${esc(dc.instant_invite)}" target="_blank" rel="noopener" style="color:var(--ag)">Open server</a>` : ''}
+    <div style="margin-top:6px">${(dc.members || []).slice(0, 12).map(m => esc(m.username)).join(', ')}</div>
+    <p class="mut" style="margin:6px 0 0">The public widget shows who is online, not messages (that needs a bot).</p>`;
+}
+
+// ---------- primary, consensus, render
+const tpm = k => { const t = now() - 6e4; let n = 0; for (const x of TAPE) if (x.k === k && x.ts > t) n++; return n; };
+function pickPrimary() {
+  if (cfg.primary !== 'auto' && V[cfg.primary]?.price) return cfg.primary;
+  const live = TRADE.filter(k => st(V[k]) === 'LIVE');
+  if (live.length) {
+    const best = live.reduce((a, b) => tpm(b) > tpm(a) ? b : a);
+    if (S.pk && live.includes(S.pk) && tpm(S.pk) * 2 >= tpm(best)) return S.pk;   // hysteresis: don't flip on small differences
+    return best;
+  }
+  return Object.keys(V).find(k => fresh(V[k])) || Object.keys(V).find(k => V[k].price) || null;
+}
+function median(a) { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+const ch15 = v => v.price && v.open15 && v.bar === barStart(now()) ? (v.price - v.open15) / v.open15 * 100 : null;
+function render() {
+  const t = now(), pk = S.pk = pickPrimary(), p = pk && V[pk];
+  const cmp = Object.values(V).filter(v => v.cmp && ['LIVE', 'FRESH'].includes(st(v)));
+  S.cons = median(cmp.map(v => v.price)); const lim = parseFloat(cfg.divPct) || 1.5;
+  const nStream = Object.keys(STREAM).filter(streaming).length;
+  $('dot').className = 'dot ' + (nStream ? 'on' : p ? 'poll' : '');
+  $('liveTxt').textContent = nStream ? `LIVE · ${nStream} stream${nStream > 1 ? 's' : ''} open${p?.lat != null ? ` · ${Math.max(0, Math.round(p.lat))}ms latency` : ''}` : p ? 'polling (no stream open)' : 'connecting';
+  $('primName').textContent = p ? `Headline: ${p.name} · ${p.sub}${cfg.primary === 'auto' ? ' (auto: most active)' : ''}` : 'Headline: no venue reachable yet';
+  if (!p || pk !== S.lastPk || !streaming(pk)) { $('price').textContent = fmt(p?.price); }
+  S.lastPk = pk;
+  const c = p ? ch15(p) : null;
+  $('chg15').textContent = c == null ? '' : pct(c) + ' this bar' + (p.partial ? '*' : ''); $('chg15').className = 'chg ' + (c >= 0 ? 'up' : 'dn');
+  $('sub').textContent = p ? `Last print ${new Date(p.ts).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'})} · ${t - p.ts < 1e3 ? 'just now' : age(t - p.ts) + ' ago'}${p.partial ? ' · *bar open = first price seen' : ''}` : 'Waiting for any venue…';
+  // warnings
+  const warns = [];
+  if (p && st(p) === 'STALE') warns.push(`Headline price is ${age(t - p.ts)} old: market closed or feed stalled.`);
+  if (S.cons) for (const v of Object.values(V)) if (v.cmp && ['LIVE', 'FRESH'].includes(st(v))) { const d = (v.price - S.cons) / S.cons * 100; if (Math.abs(d) > lim) warns.push(`${v.name} is ${pct(d)} off consensus.`); }
+  if (!p) warns.push('No venue reachable yet. Check your connection; some exchanges block certain regions.');
+  S.warn = warns.length > 0; $('alert').style.display = warns.length ? 'block' : 'none'; $('alert').textContent = '⚠ ' + warns.join(' ');
+  // consensus strip
+  const allTpm = TRADE.reduce((a, k) => a + tpm(k), 0);
+  $('cons').innerHTML = [['Consensus', fmt(S.cons) + ` <span class="mut">${cmp.length} venues</span>`],
+    ['Bid / Ask', p?.bid ? `${p.bid.toFixed(3)} / ${p.ask?.toFixed(3) ?? '—'}` : '—'],
+    ['Spread', p?.bid && p?.ask ? `${(p.ask - p.bid).toFixed(3)} <span class="mut">${((p.ask - p.bid) / ((p.ask + p.bid) / 2) * 1e4).toFixed(1)}bp</span>` : '—'],
+    ['Trades/min', `${allTpm} <span class="mut">all venues</span>`]].map(([k, v]) => `<div><span class="mut">${k}</span><b>${v}</b></div>`).join('');
+  // ohlc
+  const cur = p && p.bars.find(b => b.t === barStart(t));
+  $('ohlc').innerHTML = [['Open', cur?.o ?? p?.open15], ['High', cur?.h], ['Low', cur?.l], ['Last', p?.price], ['Range', cur ? cur.h - cur.l : null]]
+    .map(([k, v]) => `<div><span class="mut">${k}</span><b>${k === 'Range' ? (v == null ? '—' : v.toFixed(3)) : fmt(v)}</b></div>`).join('');
+  $('cd').textContent = cdText();
+  // venue table
+  const ord = Object.values(V).filter(v => sym(v.k));
+  $('liveCount').textContent = `${ord.filter(v => st(v) === 'LIVE').length} of ${ord.length} live`;
+  $('rows').innerHTML = ord.map(v => {
+    const x = st(v), c = ch15(v), d = S.cons && v.price && v.cmp ? (v.price - S.cons) / S.cons * 100 : null, n = v.trade ? tpm(v.k) : null;
+    return `<tr class="${v.k === pk ? 'pk' : ''}"><td><b style="font-weight:600;white-space:nowrap"><span class="sw" style="background:${v.color}"></span>${esc(v.name)}</b><div class="mut">${esc(v.sub)}${n != null && x !== 'NA' ? ` · ${n}/min` : ''}${v.note && x !== 'LIVE' ? ` · ${esc(v.note)}` : ''}</div></td>
+      <td>${fmt(v.price)}<div class="mut ${c == null ? '' : c >= 0 ? 'up' : 'dn'}">${c == null ? '—' : pct(c) + (v.partial ? '*' : '')}</div></td>
+      <td class="${d != null && Math.abs(d) > lim ? 'warn' : ''}">${!v.cmp ? 'n/a' : d == null ? '—' : pct(d)}</td>
+      <td><span class="tag ${x}">${x === 'NA' ? 'NOT LISTED' : x}</span><div class="mut">${v.ts ? age(t - Math.max(v.ts, v.qts)) : ''}</div></td></tr>`;
+  }).join('');
+}
+function renderTape() {
+  const t = TAPE.slice(-80).reverse(); if (!t.length) return;
+  $('tape').innerHTML = t.map(x => { const d = new Date(x.ts), v = V[x.k];
+    return `<div class="${x.fresh ? 'n' : ''}"><span class="mut">${d.toLocaleTimeString([], {hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'})}.${String(d.getMilliseconds()).padStart(3, '0')}</span>
+    <span><span class="sw" style="background:${v.color}"></span>${esc(v.name)}</span><span class="${x.dir > 0 ? 'up' : x.dir < 0 ? 'dn' : ''}">${x.dir > 0 ? '▲' : x.dir < 0 ? '▼' : '·'} ${fmt(x.p)}</span><span>${isFinite(x.size) ? +x.size.toFixed(3) : ''}</span></div>`; }).join('');
+  for (const x of t) x.fresh = false;
+  $('tapeStat').textContent = `${TRADE.reduce((a, k) => a + tpm(k), 0)} trades in the last minute`;
+}
+
+// ---------- drawing
+function drawTicks(cv, W, H, dpr, light) {
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!light) g.clearRect(0, 0, W, H);
+  const span = 5 * 6e4, t1 = now(), R = W - 52, X = ts => (ts - (t1 - span)) / span * R;
+  const series = {}; for (const x of TAPE) if (x.ts > t1 - span) (series[x.k] ||= []).push(x);
+  for (const k of Object.keys(V)) if (!V[k].trade && V[k].price && fresh(V[k]) && V[k].cmp) series[k] = [{p:V[k].price, ts:Math.max(t1 - span, V[k].ts)}];
+  const all = Object.values(series).flat(); g.font = '11px sans-serif'; g.fillStyle = '#8a96a3';
+  if (!all.length) { g.fillText('Every trade from every venue in the last 5 minutes appears here live', 4, 14); return; }
+  let hi = Math.max(...all.map(x => x.p)), lo = Math.min(...all.map(x => x.p));
+  if (S.cons) { const band = S.cons * .004; hi = Math.min(hi, S.cons + band * 3); lo = Math.max(lo, S.cons - band * 3); }   // keep an outlier venue from flattening the rest
+  const pad = (hi - lo) * .12 || .005, Y = v => Math.max(2, Math.min(H - 2, (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - 8) + 4));
+  for (const [k, pts] of Object.entries(series).sort(([a], [b]) => (a === S.pk) - (b === S.pk))) {
+    pts.sort((a, b) => a.ts - b.ts); const main = k === S.pk;
+    g.beginPath(); pts.forEach((x, i) => { const xx = X(x.ts); if (i) g.lineTo(xx, Y(pts[i - 1].p)); else g.moveTo(xx, Y(x.p)); g.lineTo(xx, Y(x.p)); });
+    g.lineTo(R, Y(pts[pts.length - 1].p));
+    g.strokeStyle = V[k].color; g.globalAlpha = main ? 1 : .55; g.lineWidth = main ? 2.2 : 1.2; if (!V[k].trade) g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = 1; if (main) { g.fillStyle = V[k].color; g.beginPath(); g.arc(R, Y(pts[pts.length - 1].p), 3.5, 0, 7); g.fill(); }
+  }
+  g.fillStyle = '#8a96a3'; g.fillText(hi.toFixed(3), R + 4, 12); g.fillText(lo.toFixed(3), R + 4, H - 4); if (!light) g.fillText('5 min · all venues', 4, H - 4);
+}
+function drawChart(cv, b, hiDpi, W0, H0) {
+  const dpr = hiDpi ? (window.devicePixelRatio || 1) : 1, W = W0 || cv.clientWidth, H = H0 || cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (!b.length) { g.fillStyle = '#8a96a3'; g.font = '14px sans-serif'; g.fillText('15m candles appear once a venue answers…', 10, 24); return; }
+  const hi = Math.max(...b.map(x => x.h)), lo = Math.min(...b.map(x => x.l)), pad = (hi - lo) * .08 || .01;
+  const y = v => (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - 10) + 5, cw = (W - 54) / b.length;
+  g.strokeStyle = '#232a32'; g.fillStyle = '#8a96a3'; g.font = '11px sans-serif';
+  for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, yy = y(v); g.beginPath(); g.moveTo(0, yy); g.lineTo(W - 52, yy); g.stroke(); g.fillText(v.toFixed(2), W - 48, yy + 4); }
+  b.forEach((x, i) => { const cx = i * cw + cw / 2; g.strokeStyle = g.fillStyle = x.c >= x.o ? '#2fd17a' : '#ff5a5f';
+    g.beginPath(); g.moveTo(cx, y(x.h)); g.lineTo(cx, y(x.l)); g.stroke();
+    g.fillRect(cx - Math.max(1, cw * .32), y(Math.max(x.o, x.c)), Math.max(2, cw * .64), Math.max(1, Math.abs(y(x.o) - y(x.c)))); });
+  if (S.cons && hiDpi) { const yy = y(S.cons); if (yy > 0 && yy < H) { g.setLineDash([4, 4]); g.strokeStyle = '#c9d1d9'; g.beginPath(); g.moveTo(0, yy); g.lineTo(W - 52, yy); g.stroke(); g.setLineDash([]); } }
+}
+const chartBars = () => { const p = S.pk && V[S.pk]; if (p?.bars.length > 1) return p.bars; const alt = Object.values(V).find(v => v.trade && v.bars.length > 1); return alt ? alt.bars : (p?.bars || []); };
+const cdText = () => { const s = Math.floor((BAR - now() % BAR) / 1e3); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function loop() {
+  if (dirty) {
+    dirty = false; const dpr = window.devicePixelRatio || 1, tc = $('tickC');
+    drawTicks(tc, tc.clientWidth, tc.clientHeight, dpr); drawChart($('chart'), chartBars().slice(-48), true); renderTape();
+    $('legend').innerHTML = Object.values(V).filter(v => v.price && fresh(v) && (v.trade || v.cmp)).map(v => `<span><i style="background:${v.color}"></i>${esc(v.name)}${v.k === S.pk ? ' (headline)' : ''}</span>`).join('');
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- Picture-in-Picture
+const pc = $('pipCan'), vid = $('pipVid'), subC = document.createElement('canvas'), tkC = document.createElement('canvas'); let pipTimer = null;
+function drawPip() {
+  const g = pc.getContext('2d'), W = 640, p = S.pk && V[S.pk], t = now();
+  g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, 360);
+  g.font = '600 20px -apple-system,sans-serif'; g.fillStyle = '#8a96a3'; g.fillText(`SILVER 15m · ${p ? p.name : 'no data'}`, 18, 30);
+  g.textAlign = 'right'; g.fillText('bar ends ' + cdText(), W - 18, 30); g.textAlign = 'left';
+  g.fillStyle = '#e9edf1'; g.font = '700 62px -apple-system,sans-serif'; g.fillText(fmt(p?.price), 18, 92);
+  const c = p ? ch15(p) : null, x = p ? st(p) : 'DOWN';
+  g.font = '700 24px -apple-system,sans-serif'; g.textAlign = 'right';
+  g.fillStyle = c == null ? '#8a96a3' : c >= 0 ? '#2fd17a' : '#ff5a5f'; g.fillText(c == null ? '' : pct(c) + ' bar', W - 18, 68);
+  g.fillStyle = x === 'LIVE' ? '#2fd17a' : x === 'FRESH' ? '#8fd3ff' : '#ffb020'; g.font = '600 18px -apple-system,sans-serif';
+  g.fillText(`${x} · ${p ? age(t - p.ts) : '—'} · cons ${fmt(S.cons)}`, W - 18, 92); g.textAlign = 'left';
+  // venue strip
+  const vs = Object.values(V).filter(v => v.price && sym(v.k) && st(v) !== 'NA').slice(0, 8);
+  vs.forEach((v, i) => { const cx = 18 + (i % 4) * 155, cy = 120 + Math.floor(i / 4) * 26, s = st(v);
+    g.fillStyle = v.color; g.fillRect(cx, cy - 11, 8, 8); g.font = '600 16px -apple-system,sans-serif';
+    g.fillStyle = s === 'LIVE' ? '#e9edf1' : s === 'STALE' ? '#ffb020' : '#8a96a3'; g.fillText(`${v.name.split(' ')[0]} ${v.price.toFixed(3)}`, cx + 13, cy - 2); });
+  drawTicks(tkC, W, 120, 1, true); g.drawImage(tkC, 0, 168);
+  const lt = TAPE[TAPE.length - 1]; g.font = '600 18px -apple-system,sans-serif';
+  if (lt) { g.fillStyle = lt.dir >= 0 ? '#2fd17a' : '#ff5a5f'; g.fillText(`${lt.dir >= 0 ? '▲' : '▼'} ${V[lt.k].name} ${lt.p.toFixed(3)} × ${+lt.size.toFixed(3)} · ${age(t - lt.ts)}`, 18, 312); }
+  if (p?.bid) { g.fillStyle = '#c9d1d9'; g.textAlign = 'right'; g.fillText(`${p.bid.toFixed(3)} / ${p.ask?.toFixed(3)}`, W - 18, 312); g.textAlign = 'left'; }
+  g.font = '18px -apple-system,sans-serif'; g.fillStyle = S.warn ? '#ffb020' : '#8a96a3';
+  const h = reddit[0]?.title || '';
+  g.fillText(`${S.warn ? '⚠ venues disagree · ' : ''}Reddit ${mood.u}↑${mood.d}↓${dc && !dc.err ? ` · DC ${dc.presence_count}` : ''} · ${h.length > 34 ? h.slice(0, 33) + '…' : h}`, 18, 342);
+}
+async function startPip() {
+  try {
+    if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
+    drawPip(); if (!vid.srcObject) vid.srcObject = pc.captureStream(10);
+    if (!pipTimer) pipTimer = setInterval(drawPip, 200);
+    await vid.play();
+    if (vid.requestPictureInPicture) await vid.requestPictureInPicture();
+    else if (vid.webkitSetPresentationMode) vid.webkitSetPresentationMode('picture-in-picture');
+    else throw new Error('no video Picture-in-Picture in this browser');
+  } catch (e) { $('sub').textContent = 'PiP unavailable: ' + e.message; }
+}
+$('pipBtn').addEventListener('click', startPip);
+
+// ---------- schedule: streams first, REST to anchor bars and to cover any venue whose stream is down
+async function syncTime() {
+  try { const r = await get('https://api.coinbase.com/api/v3/brokerage/time'); skew = (+r.epochMillis || +r.epochSeconds * 1e3) - Date.now();
+    $('clk').textContent = `· clock synced to Coinbase (${skew >= 0 ? '+' : ''}${(skew / 1e3).toFixed(1)}s)`; }
+  catch { $('clk').textContent = '· using phone clock'; }
+}
+const allCandles = () => Promise.allSettled(Object.keys(CANDLES).map(loadCandles));
+const refs = () => Promise.allSettled([loadSpot(), loadCG(), loadYahoo('yf'), loadYahoo('slv')]);
+async function all() { await syncTime(); allCandles().then(pollDown); refs(); loadReddit(); loadDiscord(); }
+$('refBtn').addEventListener('click', all);
+$('save').addEventListener('click', () => {
+  for (const k in DEF) if ($(k)) cfg[k] = $(k).value.trim();
+  try { localStorage.setItem('ag15cfg', JSON.stringify(cfg)); } catch {}
+  for (const v of Object.values(V)) { if (v.ws) { v.ws.onclose = null; try { v.ws.close(); } catch {} }
+    Object.assign(v, {ws:null, price:null, ts:0, qts:0, ok:null, note:'', na:false, bars:[], bar:null, bid:null, ask:null, lastP:null}); }
+  V.cb.pid = null; V.cb.sub = 'US silver futures'; TAPE.length = 0; seen.clear(); all();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { all(); for (const k in STREAM) STREAM[k](); } });
+all();
+setInterval(render, 250);
+setInterval(pollDown, 2000);
+setInterval(() => { if (now() % BAR < 4e3) allCandles(); }, 2000);        // re-anchor right after each 15m boundary
+setInterval(allCandles, 30000);
+setInterval(loadSpot, 5000);
+setInterval(() => { loadYahoo('yf'); loadYahoo('slv'); }, 15000);
+setInterval(loadCG, 30000);
+setInterval(loadReddit, 30000);
+setInterval(loadDiscord, 60000);
+setInterval(syncTime, 300000);
+setInterval(() => { if (!cfg.cbId) { V.cb.pid = null; } }, 18e5);   // re-detect front-month Coinbase contract (handles rollover)
+setInterval(() => { dirty = true; }, 1000);
+new ResizeObserver(() => { dirty = true; }).observe($('chart'));
+requestAnimationFrame(loop);
+
+const ic = document.createElement('canvas'); ic.width = ic.height = 180; const ig = ic.getContext('2d');
+const gr = ig.createLinearGradient(0, 0, 180, 180); gr.addColorStop(0, '#eef2f5'); gr.addColorStop(1, '#8e99a4');
+ig.fillStyle = '#0b0d10'; ig.fillRect(0, 0, 180, 180); ig.fillStyle = gr; ig.textAlign = 'center';
+ig.font = '800 78px -apple-system,sans-serif'; ig.fillText('Ag', 90, 106); ig.font = '700 30px -apple-system,sans-serif'; ig.fillText('15m', 90, 150);
+$('ati').href = ic.toDataURL('image/png');
+}
+</script>
+</body>
+</html>
